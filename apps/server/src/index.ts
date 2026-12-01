@@ -42,6 +42,9 @@ async function main() {
           app.log.warn({ sessionId: s.sessionId, testId: s.testId, status: s.status }, "recorder idle timeout — closing browser, drafts kept");
           recorderManager.markInterrupted(s.sessionId, "idle-timeout");
         }
+        // Terminal sessions keep drafts retrievable for an hour, then go away
+        // (otherwise the in-memory map grows for the process lifetime).
+        recorderManager.pruneTerminal(60 * 60_000);
       } catch (err) {
         app.log.error({ err }, "recorder idle sweep failed");
       }

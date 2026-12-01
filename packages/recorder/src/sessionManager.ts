@@ -150,9 +150,24 @@ export class RecorderSessionManager {
     return stopped;
   }
 
-  /** Sessions owned by a user (any status except stopped) — for a Stop-all UI. */
+  /** Sessions owned by a user that are still live (active/paused). */
   listForUser(userId: string): RecorderSession[] {
-    return [...this.sessions.values()].filter((s) => s.userId === userId && s.status !== 'stopped');
+    return [...this.sessions.values()].filter(
+      (s) => s.userId === userId && (s.status === 'active' || s.status === 'paused'),
+    );
+  }
+
+  /** Drop terminal sessions (interrupted/stopped) older than maxAgeMs. */
+  pruneTerminal(maxAgeMs: number, now = Date.now()): number {
+    let removed = 0;
+    for (const [k, s] of [...this.sessions.entries()]) {
+      if ((s.status === 'interrupted' || s.status === 'stopped') && now - s.updatedAt > maxAgeMs) {
+        this.sessions.delete(k);
+        this.normalizers.delete(s.sessionId);
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   /** Active/paused sessions older than maxIdleMs since their last event. */
