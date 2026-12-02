@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api, type ProjectRecord, type TestRecord } from "../lib/api";
-import { CopyId, EmptyState, ErrorState, Skeleton } from "../components/ui";
+import { Button, CopyId, EmptyState, ErrorState, Skeleton, useToast } from "../components/ui";
 import { ExportProjectButton, ImportSpecDialog } from "../components/ProjectTransfer";
 
 /**
@@ -10,10 +10,14 @@ import { ExportProjectButton, ImportSpecDialog } from "../components/ProjectTran
  */
 export function ProjectDetailPage() {
   const { id } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [tests, setTests] = useState<TestRecord[] | null>(null);
   const [error, setError] = useState("");
   const [specOpen, setSpecOpen] = useState(false);
+  const [confirmName, setConfirmName] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -132,6 +136,44 @@ export function ProjectDetailPage() {
         </button>
       </div>
       <ImportSpecDialog projectId={id} open={specOpen} onClose={() => setSpecOpen(false)} />
+
+      {/* Danger zone: deleting a project cascades tests/runs/suites. */}
+      <section aria-label="Danger zone" className="rounded-lg border border-red-200 bg-red-50 p-4">
+        <h2 className="mb-1 text-sm font-semibold text-red-800">Delete project</h2>
+        <p className="mb-2 text-xs text-red-700">
+          Removes every test, run, suite, variable and integration in <strong>{project?.name}</strong>. This cannot be undone.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={confirmName}
+            onChange={(e) => setConfirmName(e.target.value)}
+            placeholder={project?.name ?? "project name"}
+            className="w-64 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm"
+            aria-label="Type the project name to confirm"
+          />
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={!project || confirmName.trim() !== project.name || deleting}
+            onClick={async () => {
+              if (!id || !project) return;
+              setDeleting(true);
+              try {
+                await api.deleteProject(id);
+                toast.push("success", `Project "${project.name}" deleted.`);
+                nav("/projects", { replace: true });
+              } catch (e) {
+                toast.push("error", e instanceof ApiError ? e.message : "Could not delete project");
+              } finally {
+                setDeleting(false);
+              }
+            }}
+          >
+            {deleting ? "Deleting…" : "Delete project"}
+          </Button>
+        </div>
+      </section>
       <section aria-label="Recent tests">
         <h2 className="mb-2 text-sm font-semibold text-slate-700">Recent tests</h2>
         {tests === null ? (

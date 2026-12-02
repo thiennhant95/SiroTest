@@ -311,13 +311,15 @@ export const api = {
   del: (path: string) => day6req<void>(path, { method: "DELETE" }),
 
   /* Compat helpers used by pages/Projects + ProjectTests (Day 5/7 shell). */
-  listProjects: () => day6req<ProjectRecord[]>("/projects"),  createProject: (payload: { name: string; description?: string; baseUrl?: string }) =>
+  listProjects: () => day6req<ProjectRecord[]>("/projects"),
+  deleteProject: (projectId: string) => day6req<void>(`/projects/${projectId}`, { method: "DELETE" }),  createProject: (payload: { name: string; description?: string; baseUrl?: string }) =>
     day6req<ProjectRecord>(`/projects`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   listTests: (projectId: string, tag?: string) =>
     day6req<TestRecord[]>(`/projects/${projectId}/tests${tag ? `?tag=${encodeURIComponent(tag)}` : ""}`),
+  deleteTest: (testId: string) => day6req<void>(`/tests/${testId}`, { method: "DELETE" }),
   createTest: (projectId: string, name: string) =>
     day6req<TestRecord>(`/projects/${projectId}/tests`, {
       method: "POST",

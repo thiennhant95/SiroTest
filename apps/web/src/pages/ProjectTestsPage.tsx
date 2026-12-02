@@ -154,9 +154,29 @@ export function ProjectTestsPage() {
                   {t.name}
                 </Link>
               </div>
-              <Link to={`/tests/${t.id}`} className="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700">
-                Open builder →
-              </Link>
+              <div className="flex shrink-0 items-center gap-2">
+                <Link to={`/tests/${t.id}`} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700">
+                  Open builder →
+                </Link>
+                <button
+                  type="button"
+                  aria-label={`Delete ${t.name}`}
+                  title="Delete test"
+                  className="rounded-md border border-red-200 px-2.5 py-1.5 text-sm text-red-600 hover:bg-red-50"
+                  onClick={async () => {
+                    if (!window.confirm(`Delete test "${t.name}"? Its run history is removed; this cannot be undone.`)) return;
+                    try {
+                      await api.deleteTest(t.id);
+                      toast.push("success", "Test deleted.");
+                      await load();
+                    } catch (e) {
+                      toast.push("error", e instanceof ApiError ? e.message : "Could not delete test");
+                    }
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>
