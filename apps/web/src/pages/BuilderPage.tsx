@@ -61,6 +61,8 @@ export function BuilderPage() {
   const [offline, setOffline] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Multi-select for bulk step actions (recordings often produce dozens). */
+  const [bulk, setBulk] = useState<Set<string>>(() => new Set());
   const [treeQuery, setTreeQuery] = useState("");
   const [bottomTab, setBottomTab] = useState<BottomTab>("steps");
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -274,6 +276,39 @@ export function BuilderPage() {
       return next;
     });
     if (selectedId === stepId) setSelectedId(null);
+    setBulk((prev) => {
+      if (!prev.has(stepId)) return prev;
+      const next = new Set(prev);
+      next.delete(stepId);
+      return next;
+    });
+  };
+
+  const toggleBulk = (stepId: string) => {
+    setBulk((prev) => {
+      const next = new Set(prev);
+      if (next.has(stepId)) next.delete(stepId);
+      else next.add(stepId);
+      return next;
+    });
+  };
+
+  const deleteSelected = () => {
+    if (bulk.size === 0) return;
+    if (!window.confirm(`Delete ${bulk.size} selected step(s)?`)) return;
+    updateSteps((steps) => steps.filter((s) => !bulk.has(s.id)));
+    setTestResults((prev) => {
+      const next = { ...prev };
+      for (const id of bulk) delete next[id];
+      return next;
+    });
+    if (selectedId && bulk.has(selectedId)) setSelectedId(null);
+    setBulk(new Set());
+  };
+
+  const setSelectedEnabled = (enabled: boolean) => {
+    if (bulk.size === 0) return;
+    updateSteps((steps) => steps.map((s) => (bulk.has(s.id) ? { ...s, enabled } : s)));
   };
 
   /** (4) Insert assertion from AssertionPickerModal before/after the anchor step. */
@@ -517,7 +552,16 @@ export function BuilderPage() {
         {/* Middle: steps list */}
         <section data-tour="steps" className="thin-scroll min-h-0 overflow-y-auto p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-700">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                aria-label="Select all steps"
+                title="Select all steps"
+                checked={definition.steps.length > 0 && bulk.size === definition.steps.length}
+                onChange={(e) =>
+                  setBulk(e.target.checked ? new Set(definition.steps.map((s) => s.id)) : new Set())
+                }
+              />
               Steps <Badge>{definition.steps.filter((s) => s.enabled).length}/{definition.steps.length} enabled</Badge>
             </h2>
             <Button
@@ -531,6 +575,23 @@ export function BuilderPage() {
               + Add step
             </Button>
           </div>
+          {bulk.size > 0 ? (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+              <strong>{bulk.size} selected</strong>
+              <Button size="sm" variant="destructive" onClick={deleteSelected}>
+                Delete selected
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setSelectedEnabled(false)}>
+                Disable
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setSelectedEnabled(true)}>
+                Enable
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setBulk(new Set())}>
+                Clear
+              </Button>
+            </div>
+          ) : null}
           {definition.steps.length === 0 ? (
             <EmptyState
               title="This test has no steps"
@@ -544,7 +605,15 @@ export function BuilderPage() {
           ) : (
             <ol className="space-y-2">
               {definition.steps.map((s, i) => (
-                <li key={s.id}>
+                <li key={s.id} className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select step ${i + 1}`}
+                    className="mt-3"
+                    checked={bulk.has(s.id)}
+                    onChange={() => toggleBulk(s.id)}
+                  />
+                  <div className="min-w-0 flex-1">
                   <StepCard
                     index={i}
                     step={s}
@@ -562,6 +631,7 @@ export function BuilderPage() {
                     }}
                     draggable
                   />
+                  </div>
                 </li>
               ))}
             </ol>
