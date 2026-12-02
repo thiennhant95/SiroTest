@@ -256,6 +256,57 @@ export async function buildApp() {
               windowsVirtualKeyCode: input['keyCode'],
               nativeVirtualKeyCode: input['keyCode'],
             }).catch(() => {});
+          } else if (kind === 'inspect-select') {
+            // Native <select> menus are OS-rendered (invisible in the
+            // screencast). Read the options from the page and let the client
+            // show a picker, then apply the choice via a real change event.
+            void (async () => {
+              try {
+                const vp = page.viewportSize() ?? { width: 1280, height: 720 };
+                const info = await page.evaluate(
+                  ({ px, py }) => {
+                    const el = document.elementFromPoint(px, py);
+                    if (!el || el.tagName !== 'SELECT') return null;
+                    const sel = el as HTMLSelectElement;
+                    return {
+                      value: sel.value,
+                      options: Array.from(sel.options).map((o) => ({
+                        value: o.value,
+                        label: (o.textContent ?? '').trim() || o.value,
+                      })),
+                    };
+                  },
+                  { px: x, py: y },
+                );
+                if (info) {
+                  peer.send(JSON.stringify({
+                    event: 'recorder.selectOptions',
+                    payload: { sessionId: sid, x: input['x'], y: input['y'], ...info },
+                  }));
+                }
+              } catch {
+                /* page busy / closed */
+              }
+            })();
+          } else if (kind === 'set-select') {
+            void (async () => {
+              try {
+                const vp = page.viewportSize() ?? { width: 1280, height: 720 };
+                await page.evaluate(
+                  ({ px, py, value }) => {
+                    const el = document.elementFromPoint(px, py);
+                    if (!el || el.tagName !== 'SELECT') return;
+                    const sel = el as HTMLSelectElement;
+                    sel.value = value;
+                    sel.dispatchEvent(new Event('input', { bubbles: true }));
+                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                  },
+                  { px: x, py: y, value: String(input['value'] ?? '') },
+                );
+              } catch {
+                /* page busy / closed */
+              }
+            })();
           } else if (kind === 'text') {
             void entry.cdp.send('Input.insertText', { text: String(input['text'] ?? '') }).catch(() => {});
           }

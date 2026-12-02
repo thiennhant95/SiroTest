@@ -16,6 +16,13 @@ export function RecorderLiveView({ sessionId }: { sessionId: string }) {
   const [frame, setFrame] = useState<string>("");
   const [message, setMessage] = useState<string>("");
   const [zoom, setZoom] = useState<"fit" | "1.5" | "2">("fit");
+  const [selectMenu, setSelectMenu] = useState<{
+    x: number;
+    y: number;
+    value: string;
+    options: Array<{ value: string; label: string }>;
+  } | null>(null);
+  const [selectFilter, setSelectFilter] = useState("");
 
   useEffect(() => {
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
@@ -41,6 +48,17 @@ export function RecorderLiveView({ sessionId }: { sessionId: string }) {
         if (msg.event === "recorder.screencast" && msg.payload?.data) {
           setFrame(`data:image/jpeg;base64,${msg.payload.data}`);
           setStatus("live");
+        } else if (msg.event === "recorder.selectOptions") {
+          const p = msg.payload as unknown as {
+            x: number;
+            y: number;
+            value: string;
+            options: Array<{ value: string; label: string }>;
+          };
+          if (Array.isArray(p.options) && p.options.length > 0) {
+            setSelectFilter("");
+            setSelectMenu({ x: p.x, y: p.y, value: p.value, options: p.options });
+          }
         } else if (msg.event === "error") {
           setStatus("error");
           setMessage(msg.payload?.message ?? msg.payload?.code ?? "Live view error");
@@ -144,6 +162,9 @@ export function RecorderLiveView({ sessionId }: { sessionId: string }) {
           onMouseDown={(e) => {
             const p = point(e);
             send({ kind: "mouse", type: "mousePressed", button: e.button === 2 ? "right" : "left", clickCount: 1, x: p.x, y: p.y });
+            // A native <select> opens an OS menu that the stream cannot show.
+            // Ask the server whether this point is a select and list options.
+            if (e.button === 0) send({ kind: "inspect-select", x: p.x, y: p.y });
           }}
           onMouseUp={(e) => {
             const p = point(e);
@@ -156,6 +177,48 @@ export function RecorderLiveView({ sessionId }: { sessionId: string }) {
       <p className="text-xs text-slate-500">
         Click inside the frame first, then use the mouse/keyboard. Steps are recorded exactly like a local session.
       </p>
+      {selectMenu ? (
+        <div className="rounded-lg border border-indigo-300 bg-white p-3 shadow-lg" role="dialog" aria-label="Choose a dropdown option">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <strong className="text-sm text-slate-800">Choose an option</strong>
+            <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setSelectMenu(null)}>
+              Cancel
+            </button>
+          </div>
+          <input
+            autoFocus
+            value={selectFilter}
+            onChange={(e) => setSelectFilter(e.target.value)}
+            placeholder="Filter options…"
+            className="mb-2 w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+          />
+          <ul className="max-h-56 overflow-auto" role="listbox">
+            {selectMenu.options
+              .filter((o) => !selectFilter || o.label.toLowerCase().includes(selectFilter.toLowerCase()) || o.value.toLowerCase().includes(selectFilter.toLowerCase()))
+              .slice(0, 200)
+              .map((o) => (
+                <li key={o.value + o.label}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={o.value === selectMenu.value}
+                    className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-indigo-50 ${o.value === selectMenu.value ? "bg-indigo-50 font-medium text-indigo-800" : "text-slate-700"}`}
+                    onClick={() => {
+                      send({ kind: "set-select", x: selectMenu.x, y: selectMenu.y, value: o.value });
+                      setSelectMenu(null);
+                    }}
+                  >
+                    <span className="truncate">{o.label}</span>
+                    <code className="shrink-0 text-[11px] text-slate-400">{o.value}</code>
+                  </button>
+                </li>
+              ))}
+          </ul>
+          <p className="mt-2 text-[11px] text-slate-500">
+            Picking here sets the value and fires <code>change</code>, so it is recorded as a select step.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
