@@ -208,6 +208,24 @@ export function BuilderPage() {
   }, [load]);
 
   // -- autosave (debounce 800ms) --
+  // Refs mirror the latest state so an unmount (Back / Open builder) can flush
+  // a pending debounce instead of silently dropping the edit.
+  const defRef = useRef(definition);
+  const persistedRef = useRef(persistedJson);
+  const idRef = useRef(id);
+  defRef.current = definition;
+  persistedRef.current = persistedJson;
+  idRef.current = id;
+  useEffect(() => {
+    return () => {
+      const d = defRef.current;
+      const tid = idRef.current;
+      if (!d || !tid) return;
+      if (JSON.stringify(d) === persistedRef.current) return;
+      void api.saveTest(tid, d as never).catch(() => {});
+    };
+  }, []);
+
   useEffect(() => {
     if (!definition || loading || !id || offline) return;
     if (currentJson === persistedJson) return;

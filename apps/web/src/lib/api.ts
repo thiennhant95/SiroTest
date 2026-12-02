@@ -349,11 +349,16 @@ export const api = {
     }),
   getRubric: (id: string) =>
     day6req<{ score: number; maxScore: number; checks: Array<{ id: string; label: string; earned: number; max: number; detail: string }> }>(`/tests/${id}/rubric`),
-  saveTest: (id: string, definitionJson: unknown, changeMessage?: string) =>
-    day6req<unknown>(`/tests/${id}`, {
+  saveTest: (id: string, definitionJson: unknown, changeMessage?: string) => {
+    // Keep the Test.name column in sync with the definition's name, otherwise a
+    // rename in the Builder never shows up in the tests list.
+    const rawName = (definitionJson as { name?: unknown } | null)?.name;
+    const name = typeof rawName === "string" && rawName.trim() ? rawName.trim() : undefined;
+    return day6req<unknown>(`/tests/${id}`, {
       method: "PATCH",
-      body: JSON.stringify({ definitionJson, ...(changeMessage ? { changeMessage } : {}) }),
-    }),
+      body: JSON.stringify({ definitionJson, ...(name ? { name } : {}), ...(changeMessage ? { changeMessage } : {}) }),
+    });
+  },
   listEnvironments: (projectId: string) =>
     day6req<Environment[]>(`/projects/${projectId}/environments`),
   listVariables: (projectId: string) =>
