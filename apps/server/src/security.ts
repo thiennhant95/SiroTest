@@ -248,10 +248,14 @@ export function validateDefinitionForStore(def: unknown): DefinitionIssue[] {
     issues.push({ code: 'DEFINITION_TOO_LARGE', message: `definitionJson is ${size} bytes (max ${DEFINITION_JSON_MAX_BYTES})` });
   }
   const steps = (def as { steps?: unknown }).steps;
-  if (!Array.isArray(steps) || steps.length === 0) {
-    issues.push({ code: 'STEPS_EMPTY', message: 'definition.steps must be a non-empty array' });
+  if (!Array.isArray(steps)) {
+    issues.push({ code: 'STEPS_NOT_ARRAY', message: 'definition.steps must be an array' });
     return issues;
   }
+  // An empty steps array is a legitimate DRAFT (deleting every step in the
+  // Builder must persist). The runner still refuses to execute a definition
+  // with no steps — that is where STEPS_EMPTY belongs.
+  if (steps.length === 0) return issues;
   const seen = new Set<string>();
   steps.forEach((s, i) => {
     const where = `steps[${i}]`;

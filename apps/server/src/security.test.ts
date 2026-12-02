@@ -143,7 +143,11 @@ describe('definition validation (custom code disabled)', () => {
   });
   it('fails closed on malformed input', () => {
     assert.ok(validateDefinitionForStore(null).length > 0);
-    assert.ok(validateDefinitionForStore({ steps: [] }).some((i) => i.code === 'STEPS_EMPTY'));
+    assert.ok(validateDefinitionForStore({ steps: 'nope' }).some((i) => i.code === 'STEPS_NOT_ARRAY'));
+  });
+
+  it('allows an empty steps draft (deleting all steps must persist)', () => {
+    assert.equal(validateDefinitionForStore({ ...good, steps: [] }).length, 0);
   });
 });
 
