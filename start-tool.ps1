@@ -31,6 +31,10 @@ $env:CORS_ALLOWED_ORIGINS = 'http://127.0.0.1:5173'
 $env:AI_API_KEY = if ($env:VV_AI_API_KEY) { $env:VV_AI_API_KEY } else { '' }
 if ($env:VV_AI_BASE_URL) { $env:AI_BASE_URL = $env:VV_AI_BASE_URL }
 if ($env:VV_AI_MODEL) { $env:AI_MODEL = $env:VV_AI_MODEL }
+# Product name (UI title + brand text + generated bug reports). Override with:
+#   setx VV_APP_NAME "VVTest"
+$env:PRODUCT_NAME = if ($env:VV_APP_NAME) { $env:VV_APP_NAME } else { 'SiroTest' }
+$env:VITE_APP_NAME = $env:PRODUCT_NAME
 if ($Public) { $env:ALLOW_DEV_AUTH = '0' } else { $env:ALLOW_DEV_AUTH = '1' }
 
 # Kill anything already on the ports (stale runs leave listeners behind).
