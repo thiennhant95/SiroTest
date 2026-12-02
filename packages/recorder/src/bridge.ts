@@ -139,7 +139,12 @@ export const RECORDER_BRIDGE_SOURCE = /* js */ `
     const meta = richMeta(el);
     if (el.tagName === 'SELECT') send({ kind: 'select', ...h, meta, selectedValue: el.value });
     else if (el.type === 'checkbox' || el.type === 'radio') send({ kind: 'check', ...h, meta, checked: el.checked });
-    else send({ kind: 'change', ...h, meta, value: String(el.value ?? '').slice(0, 2000) });
+    else if (el.type === 'file') {
+      // Never send the fakepath value: a file picker changed the input, which
+      // maps to an upload step (the actual fileId is chosen in the Builder).
+      const files = el.files;
+      send({ kind: 'upload', ...h, meta, fileName: files && files.length > 0 ? files[0].name : '' });
+    } else send({ kind: 'change', ...h, meta, value: String(el.value ?? '').slice(0, 2000) });
   }, true);
 
   document.addEventListener('keydown', (ev) => {

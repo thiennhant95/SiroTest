@@ -13,6 +13,7 @@ export type BridgeEventKind =
   | 'change'
   | 'select'
   | 'check'
+  | 'upload'
   | 'keydown'
   | 'hover';
 
@@ -36,6 +37,10 @@ export interface BridgeEvent {
   checked?: boolean;
   /** for keydown */
   key?: string;
+  /** for file inputs: chosen file name (path is never exposed to the page) */
+  fileName?: string;
+  /** upload: library file id, injected by the host when it sets the input */
+  fileId?: string;
   /** element footprint used by server to resolve the node via Playwright, not a selector */
   point?: { x: number; y: number };
   /** true when element is password-like (set by bridge, re-checked on server) */
@@ -59,6 +64,7 @@ export type CapturedStepType =
   | 'check'
   | 'uncheck'
   | 'select'
+  | 'upload'
   | 'hover'
   | 'assertVisible'
   | 'assertText'
@@ -78,6 +84,8 @@ export interface CapturedStep {
   sensitive?: boolean;
   key?: string;
   checked?: boolean;
+  /** upload steps: chosen library file (empty until the tester picks one) */
+  fileId?: string;
   /** server locator engine fills this in; bridge never provides it */
   locator?: unknown;
   meta?: Record<string, unknown>;

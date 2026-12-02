@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { api, type FileAsset } from "../lib/api";
 
 /**
  * Live view of the recorder's browser (remote recording).
@@ -8,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
  * Coordinates are sent normalized (0..1) and scaled server-side against the
  * frame metadata, so it works at any display size.
  */
-export function RecorderLiveView({ sessionId }: { sessionId: string }) {
+export function RecorderLiveView({ sessionId, projectId }: { sessionId: string; projectId?: string }) {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -23,6 +24,8 @@ export function RecorderLiveView({ sessionId }: { sessionId: string }) {
     options: Array<{ value: string; label: string }>;
   } | null>(null);
   const [selectFilter, setSelectFilter] = useState("");
+  const [fileMenu, setFileMenu] = useState<{ x: number; y: number } | null>(null);
+  const [files, setFiles] = useState<FileAsset[] | null>(null);
 
   useEffect(() => {
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
@@ -58,6 +61,15 @@ export function RecorderLiveView({ sessionId }: { sessionId: string }) {
           if (Array.isArray(p.options) && p.options.length > 0) {
             setSelectFilter("");
             setSelectMenu({ x: p.x, y: p.y, value: p.value, options: p.options });
+          }
+        } else if (msg.event === "recorder.fileInput") {
+          const p = msg.payload as unknown as { x: number; y: number };
+          setFileMenu({ x: p.x, y: p.y });
+          setFiles(null);
+          if (projectId) {
+            void api.listFiles(projectId).then(setFiles).catch(() => setFiles([]));
+          } else {
+            setFiles([]);
           }
         } else if (msg.event === "error") {
           setStatus("error");
@@ -216,6 +228,45 @@ export function RecorderLiveView({ sessionId }: { sessionId: string }) {
           </ul>
           <p className="mt-2 text-[11px] text-slate-500">
             Picking here sets the value and fires <code>change</code>, so it is recorded as a select step.
+          </p>
+        </div>
+      ) : null}
+      {fileMenu ? (
+        <div className="rounded-lg border border-indigo-300 bg-white p-3 shadow-lg" role="dialog" aria-label="Choose a file to upload">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <strong className="text-sm text-slate-800">Choose a file from the project library</strong>
+            <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setFileMenu(null)}>
+              Cancel
+            </button>
+          </div>
+          {files === null ? (
+            <p className="text-xs text-slate-500">Loading files…</p>
+          ) : files.length === 0 ? (
+            <p className="text-xs text-slate-600">
+              No files yet. Upload one in <strong>Project → Files</strong>, then click the file input again.
+            </p>
+          ) : (
+            <ul className="max-h-56 overflow-auto" role="listbox">
+              {files.map((f) => (
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm text-slate-700 hover:bg-indigo-50"
+                    onClick={() => {
+                      send({ kind: "set-file", x: fileMenu.x, y: fileMenu.y, fileId: f.id });
+                      setFileMenu(null);
+                    }}
+                  >
+                    <span className="truncate">{f.name}</span>
+                    <span className="shrink-0 text-[11px] text-slate-400">{Math.round(f.sizeBytes / 1024)} KB</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[11px] text-slate-500">
+            The input gets the file and fires <code>change</code>, so an upload step is recorded — pick the same file in the step's Inspector.
           </p>
         </div>
       ) : null}

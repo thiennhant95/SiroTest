@@ -8,7 +8,7 @@ import { memberRoutes } from './routes/members.js';
 import { testRoutes } from './routes/tests.js';
 import { environmentRoutes } from './routes/environments.js';
 import { variableRoutes } from './routes/variables.js';
-import { recorderRoutes, recorderManager } from './routes/recorder.js';
+import { recorderRoutes, recorderManager, pendingUploads } from './routes/recorder.js';
 import { resolveEventLocator } from '@vv/recorder';
 import { runRoutes } from './routes/runs.js';
 import { stabilityRoutes } from './routes/stability.js';
@@ -266,22 +266,34 @@ export async function buildApp() {
                 const info = await page.evaluate(
                   ({ px, py }) => {
                     const el = document.elementFromPoint(px, py);
-                    if (!el || el.tagName !== 'SELECT') return null;
-                    const sel = el as HTMLSelectElement;
-                    return {
-                      value: sel.value,
-                      options: Array.from(sel.options).map((o) => ({
-                        value: o.value,
-                        label: (o.textContent ?? '').trim() || o.value,
-                      })),
-                    };
+                    if (!el) return null;
+                    if (el.tagName === 'SELECT') {
+                      const sel = el as HTMLSelectElement;
+                      return {
+                        mode: 'select' as const,
+                        value: sel.value,
+                        options: Array.from(sel.options).map((o) => ({
+                          value: o.value,
+                          label: (o.textContent ?? '').trim() || o.value,
+                        })),
+                      };
+                    }
+                    if (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'file') {
+                      return { mode: 'file' as const };
+                    }
+                    return null;
                   },
                   { px: x, py: y },
                 );
-                if (info) {
+                if (info && info.mode === 'select') {
                   peer.send(JSON.stringify({
                     event: 'recorder.selectOptions',
                     payload: { sessionId: sid, x: input['x'], y: input['y'], ...info },
+                  }));
+                } else if (info && info.mode === 'file') {
+                  peer.send(JSON.stringify({
+                    event: 'recorder.fileInput',
+                    payload: { sessionId: sid, x: input['x'], y: input['y'] },
                   }));
                 }
               } catch {
@@ -305,6 +317,35 @@ export async function buildApp() {
                 );
               } catch {
                 /* page busy / closed */
+              }
+            })();
+          } else if (kind === 'set-file') {
+            void (async () => {
+              try {
+                const fileId = String(input['fileId'] ?? '');
+                if (!fileId) return;
+                const { resolveFilePaths } = await import('./routes/files.js');
+                const resolved = await resolveFilePaths(session.projectId, [fileId]);
+                const abs = resolved.paths[fileId];
+                if (!abs) {
+                  peer.send(JSON.stringify({ event: 'error', payload: { code: 'FILE_NOT_FOUND', message: `file ${fileId} not found` } }));
+                  return;
+                }
+                const vp = page.viewportSize() ?? { width: 1280, height: 720 };
+                const handle = await page.evaluateHandle(
+                  ({ px, py }) => document.elementFromPoint(px, py),
+                  { px: x, py: y },
+                );
+                const el = handle.asElement();
+                if (el) {
+                  // Let the next upload event carry the library file id.
+                  pendingUploads.set(sid, fileId);
+                  setTimeout(() => pendingUploads.delete(sid), 10_000);
+                  await el.setInputFiles(abs);
+                }
+                await handle.dispose();
+              } catch {
+                /* element gone / path rejected */
               }
             })();
           } else if (kind === 'text') {

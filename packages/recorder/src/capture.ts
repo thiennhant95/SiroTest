@@ -144,6 +144,15 @@ export function captureBridgeEvent(
         elementKey: key, value: e.selectedValue ?? e.value ?? '',
       };
 
+    case 'upload':
+      // File input changed. Only meaningful when the host set the file from
+      // the project library (it injects fileId); otherwise skip rather than
+      // record a step that can never run.
+      if (!e.fileId) return null;
+      return {
+        id: nanoid(10), type: 'upload', url: e.url, at, elementKey: key, fileId: e.fileId,
+      };
+
     case 'check':
       return {
         id: nanoid(10),

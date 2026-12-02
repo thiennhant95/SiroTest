@@ -16,6 +16,13 @@ import { checkAllowedHttpUrl } from '../security.js';
 import { db } from '../db.js';
 
 // In-process manager (P0 single instance). Broadcast over WS via app.websocketServer in app.ts.
+/**
+ * File ids chosen from the live view, keyed by session. The bridge cannot know
+ * which library file was set (the page only sees a fakepath), so the host
+ * injects it into the next `upload` event.
+ */
+export const pendingUploads = new Map<string, string>();
+
 export const recorderManager = new RecorderSessionManager({
   onEvent: ({ type, session, step, data }) => {
     const send = (globalThis as { __vvWsBroadcast?: (e: string, p: unknown) => void }).__vvWsBroadcast;
@@ -52,7 +59,7 @@ async function handleLiveEvent(
       return;
     }
     let locator: { primary: unknown; alternatives?: unknown[] } | undefined;
-    if (evt.kind === 'click' || evt.kind === 'dblclick' || evt.kind === 'input' || evt.kind === 'change' || evt.kind === 'select' || evt.kind === 'check' || evt.kind === 'hover') {
+    if (evt.kind === 'click' || evt.kind === 'dblclick' || evt.kind === 'input' || evt.kind === 'change' || evt.kind === 'select' || evt.kind === 'check' || evt.kind === 'upload' || evt.kind === 'hover') {
       const resolved = await browser.resolveFromEvent(evt);
       if (resolved) locator = { primary: resolved.primary, alternatives: resolved.alternatives };
     }
@@ -132,6 +139,12 @@ export async function recorderRoutes(app: FastifyInstance): Promise<void> {
             includeHover: body.includeHover,
             events: {
               onBridgeEvent: (evt) => {
+                if (evt.kind === 'upload') {
+                  const fileId = pendingUploads.get(session.sessionId);
+                  pendingUploads.delete(session.sessionId);
+                  if (fileId) void handleLiveEvent(session.sessionId, hb, { ...evt, fileId });
+                  return;
+                }
                 void handleLiveEvent(session.sessionId, hb, evt);
               },
               onClose: (reason) => safeInterrupt(session.sessionId, reason),

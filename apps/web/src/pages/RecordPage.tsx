@@ -12,6 +12,12 @@ export function RecordPage() {
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<Array<{ sessionId: string; testId: string; status: string; draftCount: number }>>([]);
+  const [projectId, setProjectId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!id) return;
+    void api.getTest(id).then((t) => setProjectId((t as { projectId?: string }).projectId)).catch(() => {});
+  }, [id]);
 
   const loadActive = async () => {
     try {
@@ -108,7 +114,7 @@ export function RecordPage() {
         <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} disabled={!!sessionId} />
       </Field>
 
-      {sessionId ? <RecorderLiveView sessionId={sessionId} /> : null}
+      {sessionId ? <RecorderLiveView sessionId={sessionId} projectId={projectId} /> : null}
 
       <div className="flex flex-wrap gap-2">
         {!sessionId ? (
