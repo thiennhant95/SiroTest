@@ -40,6 +40,12 @@ Windows (one double-click starter):
 powershell -ExecutionPolicy Bypass -File start-tool.ps1
 ```
 
+For a separate, private install on one Windows PC (isolated DB and artifacts),
+use the [Standalone Windows installer](./docs/standalone-windows.md). Run
+`scripts/install-standalone.ps1`; it installs prerequisites, initializes an
+isolated database, and creates a Desktop shortcut. It does not connect to the
+shared office hub.
+
 Then open **http://127.0.0.1:5173** → Login page → **Dev** tab → `tester-1` → Record your first test → Run → green. See [Quickstart in /docs](./docs/remote-access-tailscale.md) for details, or press **Docs** inside the app.
 
 Remote teammates (different networks): see [Remote access via Tailscale](./docs/remote-access-tailscale.md) — 15 minutes, no open router ports.
@@ -134,4 +140,3 @@ logo are trademarks of the project owners.
 - [Contributing](./CONTRIBUTING.md) · [Code of conduct](./CODE_OF_CONDUCT.md) · [Security policy](./SECURITY.md)
 - Bugs and ideas: use the issue templates
 - Docs: [self-host guide](./docs/remote-access-tailscale.md) · [live site](https://thiennhant95.github.io/SiroTest/)
-
