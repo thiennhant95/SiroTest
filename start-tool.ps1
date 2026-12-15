@@ -24,6 +24,7 @@ New-Item -ItemType Directory -Path $log -Force | Out-Null
 
 $env:PORT = '3001'
 $env:DATABASE_URL = if ($env:VV_DATABASE_URL) { $env:VV_DATABASE_URL } else { 'file:' + ((Join-Path $root 'apps\server\app.db') -replace '\\','/') }
+$env:STORAGE_ROOT = if ($env:VV_STORAGE_ROOT) { $env:VV_STORAGE_ROOT } else { Join-Path $root 'storage' }
 $env:SECRET_ENCRYPTION_KEY = if ($env:SECRET_ENCRYPTION_KEY) { $env:SECRET_ENCRYPTION_KEY } else { throw 'SECRET_ENCRYPTION_KEY missing — run the one-time setx first (see header)' }
 $env:MAX_CONCURRENT_RUNS = '2'
 $env:ALLOW_PRIVATE_TARGETS = '1'
@@ -51,6 +52,7 @@ $srv = Start-Process -FilePath 'npx.cmd' -ArgumentList 'tsx','src/index.ts' `
   -WindowStyle Hidden -PassThru
 $webArgs = @('vite','--port','5173','--strictPort')
 if ($Public) { $webArgs += @('--host','0.0.0.0') }
+else { $webArgs += @('--host','127.0.0.1') }
 $web = Start-Process -FilePath 'npx.cmd' -ArgumentList $webArgs `
   -WorkingDirectory (Join-Path $root 'apps\web') `
   -RedirectStandardOutput (Join-Path $log 'vv-web.log') `
